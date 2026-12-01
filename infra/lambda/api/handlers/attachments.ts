@@ -8,7 +8,7 @@ import {
   type UploadUrlResponse,
 } from '@kittennote/core';
 import { resolveNote } from '../shared/access';
-import { BUCKET, ddb, keys, nextSeq, padSeq, s3, TABLE } from '../shared/db';
+import { BUCKET, ddb, keys, lineage, nextSeq, nowIso, padSeq, s3, TABLE } from '../shared/db';
 import { badRequest, isConditionFailure, notFound, tooLarge } from '../shared/errors';
 import { type ApiRequest, type ApiResponse, ok } from '../shared/http';
 import { type NoteItem, toNote } from '../shared/notes';
@@ -114,7 +114,7 @@ export async function confirmAttachment(req: ApiRequest): Promise<ApiResponse> {
         TableName: TABLE,
         Key: keys.note(note.notebookId, note.id),
         UpdateExpression:
-          'SET #attachments.#att = :att, #seq = :seq, #gsi2sk = :gsi2sk ADD #version :one',
+          'SET #attachments.#att = :att, #seq = :seq, #gsi2sk = :gsi2sk, #writtenAt = :now, #supersedes = :supersedes ADD #version :one',
         ConditionExpression: 'attribute_exists(#pk) AND attribute_not_exists(#deleted)',
         ExpressionAttributeNames: {
           '#attachments': 'attachments',
@@ -122,6 +122,8 @@ export async function confirmAttachment(req: ApiRequest): Promise<ApiResponse> {
           '#seq': 'seq',
           '#gsi2sk': 'gsi2sk',
           '#version': 'version',
+          '#writtenAt': 'writtenAt',
+          '#supersedes': 'supersedes',
           '#pk': 'pk',
           '#deleted': 'deleted',
         },
@@ -130,6 +132,8 @@ export async function confirmAttachment(req: ApiRequest): Promise<ApiResponse> {
           ':seq': seq,
           ':gsi2sk': padSeq(seq),
           ':one': 1,
+          ':now': nowIso(),
+          ':supersedes': lineage(note) ?? [],
         },
         ReturnValues: 'ALL_NEW',
       }),

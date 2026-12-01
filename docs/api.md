@@ -39,7 +39,7 @@ client ids. The caller is `sub`; `email` comes from the ID token (access tokens 
 | GET | `/tags` | → `{ items: TagCount[] }` | Tag names across visible live notes |
 | POST | `/tags/rename` | `{ from, to }` → `{ updated: number }` | Renames on every note the caller can write |
 | POST | `/notes/{id}/attachments/upload-url` | `UploadUrlRequest` → `UploadUrlResponse` | write. Max 100 MB |
-| POST | `/notes/{id}/attachments` | `ConfirmAttachmentRequest` → `Note` | write. HEADs the object; 400 if it isn't there |
+| POST | `/notes/{id}/attachments` | `ConfirmAttachmentRequest` → `Note` | write. HEADs the object; 400 if it isn't there. Bumps version and seq |
 | GET | `/notes/{id}/attachments/{sha256}` | → `AttachmentUrlResponse` | Only for ids in the note's `attachments` map |
 | GET | `/notebooks/{id}/shares` | → `{ items: Share[] }` | owner |
 | PUT | `/notebooks/{id}/shares` | `PutShareRequest` → `Share` | owner. Creates or changes role. Can't share with yourself |
@@ -54,10 +54,15 @@ the same photo stored twice costs one object. The presigned PUT carries `Checksu
 bytes that don't match the claimed hash — nobody can overwrite an object with different content.
 
 Access is via notes: you can fetch attachment X only through a note you can see whose `attachments` map holds X.
-A client must not reference an attachment in a doc before confirming it.
+The doc is never validated against the map: a doc may reference `kn-attachment:` ids that are not confirmed yet
+(the ENEX importers create the note with its final doc, then upload and confirm each attachment). Until an id
+is confirmed, GET for it answers 404.
+
+Confirming is a normal write: it bumps the note's `version` and `seq` and returns the updated `Note`, so use
+its `version` as the next `baseVersion`.
 
 Flow: hash locally → `upload-url` → (if `!exists`) PUT with the returned headers → `POST attachments` to confirm
-→ save the doc referencing `kn-attachment:{sha256}`.
+→ save the doc referencing `kn-attachment:{sha256}` (or, for imports, the doc first and the confirms after).
 
 ## Sync
 
@@ -68,6 +73,12 @@ The cursor is base64url JSON `{ [notebookId]: seq }`. The server:
 3. Returns all current notebooks (so a client drops any it no longer sees — revoked share or deleted),
    the changed notes, oldest seq first, at most `limit` (default 500), and the advanced cursor. `hasMore` is true
    if any notebook was cut short.
+
+Seqs are allocated just before their row is written, so a later seq can briefly be visible before an earlier
+one. When a notebook's feed has a gap followed by a row written in the last 30 seconds, the server stops that
+notebook at the gap: the rows after it are withheld and its cursor stays put, so the late write isn't skipped.
+That is not a page boundary — `hasMore` stays false and the next ordinary sync picks them up. Gaps left by
+overwritten rows, or older than 30 seconds, are skipped. Details: `docs/data-model.md` § Sync gaps.
 
 A newly shared notebook is absent from the cursor, so it syncs from 0 — the grantee gets everything.
 

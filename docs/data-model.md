@@ -18,17 +18,41 @@ Keys are `pk`/`sk` (strings). Two GSIs:
 **Note attributes:** `id`, `notebookId`, `title`, `doc` (JSON string, or absent when `docKey` is set),
 `docKey` (S3 key `docs/{noteId}/{version}.json` for docs over 300 KB), `plainText` (truncated to 100 KB),
 `tags` (string list), `attachments` (map), `version` (starts at 1, +1 per write), `seq`, `createdAt`,
-`updatedAt`, `trashedAt`, `sourceUrl`, `deleted` (tombstone).
+`updatedAt`, `trashedAt`, `sourceUrl`, `deleted` (tombstone), `thumbnailId` (first image attachment the
+doc references, derived on write), `writtenAt`, `supersedes` (see below).
+
+Every row in the change feed (notes, tombstones and META) also carries `writtenAt` — the server clock at
+the write, never a client or imported timestamp — and `supersedes`, the seqs this row overwrote at the same
+key (the previous row's `supersedes` plus its seq, last 50 kept). On META, the feed position is `gsi2sk`;
+its `seq` attribute is the allocation counter.
 
 ## Writes
 
 Every write that changes a notebook or note:
 
 1. `UpdateItem NB#{id}/META ADD seq 1 RETURN UPDATED_NEW` → the new seq.
-2. Write the item with that seq as `seq` and `gsi2sk`.
+2. Write the item with that seq as `seq` and `gsi2sk`, plus `writtenAt` and `supersedes`.
 
-Gaps in the seq (a crash between 1 and 2) are harmless: the cursor only ever moves to a seq that was read.
-Two concurrent writes get different seqs, so neither is lost.
+Two concurrent writes get different seqs, so neither is lost. Anything slow (e.g. writing an oversized doc
+to S3) happens before step 1, to keep the window between 1 and 2 short.
+
+### Sync gaps
+
+Because 1 and 2 are separate, seq N+1 can be visible in GSI2 while N is still in flight (or N's row has
+not yet propagated to the index). A cursor that moved past N would never return it. So sync walks each
+notebook's feed in seq order and, at a gap, decides whether the missing seq could still arrive:
+
+- **Overwritten** — the seq appears in some read row's `supersedes`: the row was rewritten since, and its
+  newer seq is what counts. Not a gap.
+- **Fresh** — otherwise, if the row after the gap has `writtenAt` within the last **30 s**, the write may
+  still land: stop there. The rows after the gap are withheld and the notebook's cursor stays at the last
+  contiguous seq. This is not a page boundary, so `hasMore` stays false; the next ordinary sync gets them.
+- **Permanent** — if the row after the gap is older than 30 s (or has no `writtenAt`), the missing write
+  crashed or its conditional write failed (the Lambda times out at 29 s): skip the gap.
+
+Seqs allocated beyond the last row in the feed (META's counter ahead of every row) are fine: the cursor
+is the highest contiguous seq returned. Lineage is capped at 50, so a row rewritten more than 50 times
+since a client's cursor can delay that client by up to 30 s — a delay, never a loss.
 
 Note updates are conditional on `version = :baseVersion`; on `ConditionalCheckFailedException` the API writes a
 conflict copy (new id, same notebook, title suffixed) and returns both.

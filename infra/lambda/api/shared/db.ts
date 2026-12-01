@@ -77,6 +77,24 @@ export async function nextSeq(notebookId: string): Promise<number> {
   }
 }
 
+/** Server clock for `writtenAt` — never a client-supplied (e.g. imported) timestamp. */
+export function nowIso(): string {
+  return new Date().toISOString();
+}
+
+/** How many overwritten seqs a row remembers (see lineage). */
+export const LINEAGE_MAX = 50;
+
+/**
+ * The `supersedes` list for a row about to overwrite `prev` at the same key: prev's own list plus
+ * prev's seq, capped. Sync uses it to tell a seq that was overwritten (gone for good, harmless)
+ * from one whose write is still in flight (docs/data-model.md § Sync gaps).
+ */
+export function lineage(prev?: { seq?: number; supersedes?: number[] }): number[] | undefined {
+  if (!prev || prev.seq === undefined) return prev?.supersedes;
+  return [...(prev.supersedes ?? []), prev.seq].slice(-LINEAGE_MAX);
+}
+
 /** Runs a Query to exhaustion (or until `max` items), following LastEvaluatedKey. */
 export async function queryAll<T = Record<string, unknown>>(
   input: Omit<QueryCommandInput, 'TableName'>,
