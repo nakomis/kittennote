@@ -81,6 +81,9 @@ jobs:
             cp web/src/config/config.json.template web/src/config/config.json
           fi
 
+      - name: Licence allow-list (fails on copyleft)
+        run: node scripts/third-party-licences.mjs
+
       - name: Lint
         run: pnpm -r lint
 

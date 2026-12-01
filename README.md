@@ -21,6 +21,7 @@ If you find this useful, please consider buying me a coffee:
   * [Importing from Evernote](#importing-from-evernote)
   * [MCP server](#mcp-server)
   * [Apple apps](#apple-apps)
+- [Licence](#licence)
 - [Architecture Diagrams](#architecture-diagrams)
 - [Support](#support)
 
@@ -126,6 +127,13 @@ xcodegen generate && open KittenNote.xcodeproj
 
 Run the **KittenNote (Sandbox)** scheme on a Mac or an iPhone/iPad simulator. See
 [`apple/README.md`](apple/README.md) for configuration, the embedded editor, sync and TestFlight.
+
+## Licence
+
+KittenNote is dedicated to the public domain under [CC0 1.0](LICENSE). The third-party packages it
+ships keep their own (all permissive) licences, reproduced in
+[LICENSE-external.txt](LICENSE-external.txt). Regenerate that file with
+`node scripts/third-party-licences.mjs`; CI fails if a dependency's licence isn't on its allow-list.
 
 ## Architecture Diagrams
 
