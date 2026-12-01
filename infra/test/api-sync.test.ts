@@ -3,8 +3,10 @@ import { forgetKnownUsers } from '../lambda/api/shared/users';
 import { ALICE, BOB, call, makeNote, makeNotebook, share } from './api-helpers';
 import { installFakes } from './fakes';
 
+let fakes: ReturnType<typeof installFakes>;
+
 beforeEach(() => {
-  installFakes();
+  fakes = installFakes();
   forgetKnownUsers();
 });
 
@@ -146,5 +148,117 @@ describe('sync', () => {
     expect(after.notes).toEqual([]);
     expect(after.notebooks[0].name).toBe('After');
     expect(decodeCursor(after.cursor)).toEqual({ [nb]: 1 });
+  });
+});
+
+describe('sync gaps (seq allocated but not yet written)', () => {
+  /** Allocates the next seq by hand, as a writer that hasn't written its row yet would. */
+  function allocateInFlight(nb: string): number {
+    const meta = fakes.table.get({ pk: `NB#${nb}`, sk: 'META' }) as { seq: number };
+    const seq = meta.seq + 1;
+    fakes.table.put({ ...meta, seq });
+    return seq;
+  }
+
+  /** Lands the in-flight write: a note row at `seq`, written now. */
+  function land(nb: string, seq: number, id: string): void {
+    fakes.table.put({
+      pk: `NB#${nb}`,
+      sk: `NOTE#${id}`,
+      gsi1pk: `NOTE#${id}`,
+      gsi1sk: 'NOTE',
+      gsi2pk: `NB#${nb}`,
+      gsi2sk: String(seq).padStart(12, '0'),
+      id,
+      notebookId: nb,
+      title: 'late',
+      doc: JSON.stringify({ type: 'doc', content: [] }),
+      plainText: '',
+      tags: [],
+      attachments: {},
+      version: 1,
+      seq,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      writtenAt: new Date().toISOString(),
+    });
+  }
+
+  async function fourNotes(nb: string): Promise<string> {
+    for (let i = 0; i < 4; i++) await makeNote(ALICE, nb);
+    const first = await sync(ALICE);
+    expect(decodeCursor(first.cursor)).toEqual({ [nb]: 4 });
+    return first.cursor;
+  }
+
+  test('seq 6 visible while 5 is in flight: 6 is withheld and the cursor stays at 4', async () => {
+    const nb = await makeNotebook(ALICE);
+    const cursor = await fourNotes(nb);
+    const inFlight = allocateInFlight(nb);
+    expect(inFlight).toBe(5);
+    const six = await makeNote(ALICE, nb, { title: 'six' });
+    expect(six.seq).toBe(6);
+
+    const held = await sync(ALICE, cursor);
+    expect(held.notes).toEqual([]);
+    expect(decodeCursor(held.cursor)).toEqual({ [nb]: 4 });
+    expect(held.hasMore).toBe(false); // not a page boundary
+
+    // Seq 5 lands; the next sync returns both, in order.
+    land(nb, 5, '01JLATEWRITE0000000000000A');
+    const after = await sync(ALICE, held.cursor);
+    expect(after.notes.map((n: { seq: number }) => n.seq)).toEqual([5, 6]);
+    expect(decodeCursor(after.cursor)).toEqual({ [nb]: 6 });
+  });
+
+  test('a gap followed by a row older than 30 s is permanent and skipped', async () => {
+    const nb = await makeNotebook(ALICE);
+    const cursor = await fourNotes(nb);
+    allocateInFlight(nb); // seq 5 never written (crashed)
+    const six = await makeNote(ALICE, nb);
+    const row = fakes.table.get({ pk: `NB#${nb}`, sk: `NOTE#${six.id}` });
+    fakes.table.put({ ...row, writtenAt: new Date(Date.now() - 60_000).toISOString() });
+
+    const res = await sync(ALICE, cursor);
+    expect(res.notes.map((n: { id: string }) => n.id)).toEqual([six.id]);
+    expect(decodeCursor(res.cursor)).toEqual({ [nb]: 6 });
+  });
+
+  test('rows with no writtenAt (pre-dating the field) count as old', async () => {
+    const nb = await makeNotebook(ALICE);
+    const cursor = await fourNotes(nb);
+    allocateInFlight(nb);
+    const six = await makeNote(ALICE, nb);
+    const { writtenAt: _, ...row } =
+      fakes.table.get({ pk: `NB#${nb}`, sk: `NOTE#${six.id}` }) ?? {};
+    fakes.table.put(row);
+    expect(decodeCursor((await sync(ALICE, cursor)).cursor)).toEqual({ [nb]: 6 });
+  });
+
+  test('overwritten seqs are not gaps: rapid edits sync straight away', async () => {
+    const nb = await makeNotebook(ALICE);
+    const note = await makeNote(ALICE, nb); // seq 1
+    const first = await sync(ALICE);
+    await call(ALICE, 'PUT', `/notes/${note.id}`, { body: { baseVersion: 1, title: 'a' } }); // 2
+    await call(ALICE, 'PUT', `/notes/${note.id}`, { body: { baseVersion: 2, title: 'b' } }); // 3
+    await call(ALICE, 'DELETE', `/notes/${note.id}`); // 4
+
+    const res = await sync(ALICE, first.cursor);
+    expect(res.notes.map((n: { seq: number; title: string }) => [n.seq, n.title])).toEqual([
+      [4, 'b'],
+    ]);
+    expect(decodeCursor(res.cursor)).toEqual({ [nb]: 4 });
+    const row = fakes.table.get({ pk: `NB#${nb}`, sk: `NOTE#${note.id}` });
+    expect(row?.supersedes).toEqual([1, 2, 3]);
+  });
+
+  test('trailing allocated-but-unwritten seqs past the last row are fine', async () => {
+    const nb = await makeNotebook(ALICE);
+    const cursor = await fourNotes(nb);
+    allocateInFlight(nb);
+    const res = await sync(ALICE, cursor);
+    expect(res.notes).toEqual([]);
+    expect(decodeCursor(res.cursor)).toEqual({ [nb]: 4 });
+    expect(res.hasMore).toBe(false);
   });
 });

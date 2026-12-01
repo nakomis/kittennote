@@ -6,7 +6,17 @@ import {
   resolveNotebook,
   visibleNotebooks,
 } from '../shared/access';
-import { batchDelete, ddb, keys, nextSeq, padSeq, queryAll, TABLE } from '../shared/db';
+import {
+  batchDelete,
+  ddb,
+  keys,
+  lineage,
+  nextSeq,
+  nowIso,
+  padSeq,
+  queryAll,
+  TABLE,
+} from '../shared/db';
 import { conflict } from '../shared/errors';
 import { type ApiRequest, type ApiResponse, created, noContent, ok } from '../shared/http';
 import { isLive, type NoteItem } from '../shared/notes';
@@ -72,6 +82,7 @@ export async function createNotebook(req: ApiRequest): Promise<ApiResponse> {
     seq: 0,
     createdAt: now,
     updatedAt: now,
+    writtenAt: now,
   };
   await ddb.send(
     new TransactWriteCommand({
@@ -105,19 +116,26 @@ export async function renameNotebook(req: ApiRequest): Promise<ApiResponse> {
     new UpdateCommand({
       TableName: TABLE,
       Key: keys.meta(access.notebookId),
-      UpdateExpression: 'SET #name = :name, #updatedAt = :now, #gsi2sk = :gsi2sk',
+      UpdateExpression:
+        'SET #name = :name, #updatedAt = :now, #gsi2sk = :gsi2sk, #writtenAt = :now, #supersedes = :supersedes',
       ConditionExpression: 'attribute_exists(#pk) AND attribute_not_exists(#deleted)',
       ExpressionAttributeNames: {
         '#name': 'name',
         '#updatedAt': 'updatedAt',
         '#gsi2sk': 'gsi2sk',
+        '#writtenAt': 'writtenAt',
+        '#supersedes': 'supersedes',
         '#pk': 'pk',
         '#deleted': 'deleted',
       },
       ExpressionAttributeValues: {
         ':name': name,
-        ':now': new Date().toISOString(),
+        ':now': nowIso(),
         ':gsi2sk': padSeq(seq),
+        // META's own position in the feed is its gsi2sk (its `seq` attribute is the counter).
+        ':supersedes':
+          lineage({ seq: Number(access.meta.gsi2sk ?? 0), supersedes: access.meta.supersedes }) ??
+          [],
       },
       ReturnValues: 'ALL_NEW',
     }),
@@ -141,15 +159,17 @@ export async function deleteNotebook(req: ApiRequest): Promise<ApiResponse> {
     new UpdateCommand({
       TableName: TABLE,
       Key: keys.meta(notebookId),
-      UpdateExpression: 'SET #deleted = :true, #updatedAt = :now, #gsi2sk = :gsi2sk',
+      UpdateExpression:
+        'SET #deleted = :true, #updatedAt = :now, #gsi2sk = :gsi2sk, #writtenAt = :now',
       ExpressionAttributeNames: {
         '#deleted': 'deleted',
         '#updatedAt': 'updatedAt',
         '#gsi2sk': 'gsi2sk',
+        '#writtenAt': 'writtenAt',
       },
       ExpressionAttributeValues: {
         ':true': true,
-        ':now': new Date().toISOString(),
+        ':now': nowIso(),
         ':gsi2sk': padSeq(seq),
       },
     }),

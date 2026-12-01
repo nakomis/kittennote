@@ -13,7 +13,17 @@ import {
   resolveNotebook,
   visibleNotebooks,
 } from '../shared/access';
-import { buildUpdate, ddb, GSI1, keys, nextSeq, padSeq, TABLE } from '../shared/db';
+import {
+  buildUpdate,
+  ddb,
+  GSI1,
+  keys,
+  lineage,
+  nextSeq,
+  nowIso,
+  padSeq,
+  TABLE,
+} from '../shared/db';
 import { badRequest, conflict, isConditionFailure, notFound } from '../shared/errors';
 import { type ApiRequest, type ApiResponse, created, noContent, ok } from '../shared/http';
 import {
@@ -66,8 +76,9 @@ async function putNewNote(params: {
   createdAt: string;
   updatedAt: string;
 }): Promise<NoteItem> {
-  const seq = await nextSeq(params.notebookId);
+  // Store the body before allocating the seq, to keep the allocate→write window short.
   const body = await storeDoc(params.id, 1, params.doc);
+  const seq = await nextSeq(params.notebookId);
   const attachments = params.attachments ?? {};
   const item: NoteItem = {
     ...keys.note(params.notebookId, params.id),
@@ -87,6 +98,7 @@ async function putNewNote(params: {
     updatedAt: params.updatedAt,
     sourceUrl: params.sourceUrl,
     thumbnailId: thumbnailOf(params.doc, attachments),
+    writtenAt: nowIso(),
   };
   await ddb.send(
     new PutCommand({
@@ -205,6 +217,8 @@ export async function updateNote(req: ApiRequest): Promise<ApiResponse> {
 
   if (note.version === baseVersion) {
     const version = note.version + 1;
+    // Store the body before allocating the seq, to keep the allocate→write window short.
+    const stored = doc ? await storeDoc(note.id, version, doc) : undefined;
     const seq = await nextSeq(note.notebookId);
     const set: Record<string, unknown> = {
       title,
@@ -212,11 +226,12 @@ export async function updateNote(req: ApiRequest): Promise<ApiResponse> {
       version,
       seq,
       gsi2sk: padSeq(seq),
-      updatedAt: new Date().toISOString(),
+      updatedAt: nowIso(),
+      writtenAt: nowIso(),
+      supersedes: lineage(note),
     };
     const remove: string[] = [];
-    if (doc) {
-      const stored = await storeDoc(note.id, version, doc);
+    if (doc && stored) {
       set.plainText = stored.plainText;
       set.doc = stored.doc;
       set.docKey = stored.docKey;
@@ -287,7 +302,14 @@ async function bumpNote(
 ): Promise<Note> {
   const seq = await nextSeq(note.notebookId);
   const update = buildUpdate(
-    { ...set, version: note.version + 1, seq, gsi2sk: padSeq(seq) },
+    {
+      ...set,
+      version: note.version + 1,
+      seq,
+      gsi2sk: padSeq(seq),
+      writtenAt: nowIso(),
+      supersedes: lineage(note),
+    },
     remove,
   );
   try {
@@ -369,6 +391,9 @@ function tombstone(note: NoteItem, notebookId: string, seq: number, now: string)
     createdAt: note.createdAt,
     updatedAt: now,
     deleted: true,
+    writtenAt: nowIso(),
+    // Only meaningful at the same key: the tombstone replaces `note` in `note`'s notebook.
+    supersedes: notebookId === note.notebookId ? lineage(note) : undefined,
   };
 }
 
@@ -397,6 +422,9 @@ export async function moveNote(req: ApiRequest): Promise<ApiResponse> {
     notebookId: dest.notebookId,
     version: note.version + 1,
     seq: dstSeq,
+    writtenAt: nowIso(),
+    // The source row's lineage names seqs in the *source* notebook's feed; it doesn't travel.
+    supersedes: undefined,
   };
   try {
     await ddb.send(

@@ -1,7 +1,7 @@
 import { UpdateCommand } from '@aws-sdk/lib-dynamodb';
 import type { TagCount } from '@kittennote/core';
 import { visibleNotebooks } from '../shared/access';
-import { ddb, keys, nextSeq, padSeq, TABLE } from '../shared/db';
+import { ddb, keys, lineage, nextSeq, nowIso, padSeq, TABLE } from '../shared/db';
 import { badRequest, isConditionFailure } from '../shared/errors';
 import { type ApiRequest, type ApiResponse, ok } from '../shared/http';
 import { isLive, querySummaries } from '../shared/notes';
@@ -51,7 +51,7 @@ export async function renameTag(req: ApiRequest): Promise<ApiResponse> {
             TableName: TABLE,
             Key: keys.note(nb.notebookId, note.id),
             UpdateExpression:
-              'SET #tags = :tags, #version = :next, #seq = :seq, #gsi2sk = :gsi2sk, #updatedAt = :now',
+              'SET #tags = :tags, #version = :next, #seq = :seq, #gsi2sk = :gsi2sk, #updatedAt = :now, #writtenAt = :now, #supersedes = :supersedes',
             ConditionExpression: '#version = :expected AND attribute_not_exists(#deleted)',
             ExpressionAttributeNames: {
               '#tags': 'tags',
@@ -59,6 +59,8 @@ export async function renameTag(req: ApiRequest): Promise<ApiResponse> {
               '#seq': 'seq',
               '#gsi2sk': 'gsi2sk',
               '#updatedAt': 'updatedAt',
+              '#writtenAt': 'writtenAt',
+              '#supersedes': 'supersedes',
               '#deleted': 'deleted',
             },
             ExpressionAttributeValues: {
@@ -67,7 +69,8 @@ export async function renameTag(req: ApiRequest): Promise<ApiResponse> {
               ':expected': note.version,
               ':seq': seq,
               ':gsi2sk': padSeq(seq),
-              ':now': new Date().toISOString(),
+              ':now': nowIso(),
+              ':supersedes': lineage(note) ?? [],
             },
           }),
         );

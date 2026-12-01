@@ -80,7 +80,7 @@ describe('attachments', () => {
     expect(big.status).toBe(413);
   });
 
-  test('confirm HEADs the object: 400 when missing, else adds it without bumping version', async () => {
+  test('confirm HEADs the object: 400 when missing, else adds it, bumping version and seq', async () => {
     const nb = await makeNotebook(ALICE);
     const note = await makeNote(ALICE, nb);
     const path = `/notes/${note.id}/attachments`;
@@ -99,13 +99,34 @@ describe('attachments', () => {
       width: 10,
       height: 20,
     });
-    expect(res.body.version).toBe(1);
+    // A confirm is a write like any other: version and seq both move.
+    expect(res.body.version).toBe(2);
     expect(res.body.seq).toBe(2);
 
     // Referencing it in the doc makes it the list thumbnail.
-    await call(ALICE, 'PUT', `/notes/${note.id}`, { body: { baseVersion: 1, doc: imageDoc(sha) } });
+    const upd = await call(ALICE, 'PUT', `/notes/${note.id}`, {
+      body: { baseVersion: 2, doc: imageDoc(sha) },
+    });
+    expect(upd.body.conflictCopy).toBeUndefined();
     const list = await call(ALICE, 'GET', `/notebooks/${nb}/notes`);
     expect(list.body.items[0].thumbnailId).toBe(sha);
+  });
+
+  test('import flow: a doc may reference attachments before they are confirmed', async () => {
+    const nb = await makeNotebook(ALICE);
+    // The importer creates the note with its final doc first...
+    const note = await makeNote(ALICE, nb, { doc: imageDoc(sha) });
+    expect(note.attachments).toEqual({});
+    // ...and until the bytes are confirmed, the map (not the doc) governs access.
+    expect((await call(ALICE, 'GET', `/notes/${note.id}/attachments/${sha}`)).status).toBe(404);
+
+    fakes.objects.set(`attachments/${sha}`, bytes);
+    const confirmed = await call(ALICE, 'POST', `/notes/${note.id}/attachments`, {
+      body: { sha256: sha, mime: 'image/png' },
+    });
+    expect(confirmed.status).toBe(200);
+    expect(confirmed.body.version).toBe(2);
+    expect((await call(ALICE, 'GET', `/notes/${note.id}/attachments/${sha}`)).status).toBe(200);
   });
 
   test("GET is refused (404) for ids not in the note's attachments map", async () => {

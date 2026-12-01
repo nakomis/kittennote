@@ -40,6 +40,10 @@ export interface NoteItem {
   /** First image attachment in document order, for list thumbnails. Derived on write. */
   thumbnailId?: string;
   deleted?: boolean;
+  /** Server time of the write that set this row's seq. Used by sync's gap check. */
+  writtenAt?: string;
+  /** Seqs this row overwrote at the same key (capped) — see db.lineage. */
+  supersedes?: number[];
 }
 
 /** Largest doc the API accepts (serialised JSON). */
@@ -65,6 +69,8 @@ export const SUMMARY_FIELDS = [
   'sourceUrl',
   'thumbnailId',
   'deleted',
+  'seq',
+  'supersedes',
 ] as const;
 
 /** ProjectionExpression + names for SUMMARY_FIELDS. */

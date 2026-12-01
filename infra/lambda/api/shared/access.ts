@@ -29,6 +29,10 @@ export interface MetaItem {
   createdAt: string;
   updatedAt: string;
   deleted?: boolean;
+  /** META's own position in the change feed (its `seq` is the allocation counter). */
+  gsi2sk?: string;
+  writtenAt?: string;
+  supersedes?: number[];
 }
 
 export interface NotebookAccess {
