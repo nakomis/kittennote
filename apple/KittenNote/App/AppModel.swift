@@ -60,7 +60,7 @@ final class AppModel {
     init() {
         let env = AppEnvironment.fromBundle()
         environment = env
-        let tokenStore = KeychainTokenStore(accessGroup: env.keychainGroup)
+        let tokenStore = KeychainTokenStore(account: "cognito-\(env.name)", accessGroup: env.keychainGroup)
         let auth = AuthSession(config: env.authConfig, store: tokenStore)
         self.auth = auth
         // The app doesn't post Darwin notifications (it would only wake itself); the extension does.

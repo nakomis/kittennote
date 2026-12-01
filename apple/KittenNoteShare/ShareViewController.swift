@@ -60,7 +60,7 @@ final class ShareModel {
         self.items = items
         // The extension *does* post Darwin notifications: they tell the running app to sync.
         store = try? LocalStore(url: SharedContainer.storeURL(environment: environment.name), postsDarwinNotifications: true)
-        signedIn = (try? KeychainTokenStore(accessGroup: environment.keychainGroup).load()) != nil
+        signedIn = (try? KeychainTokenStore(account: "cognito-\(environment.name)", accessGroup: environment.keychainGroup).load()) != nil
         notebooks = store?.notebooks().filter { $0.role.canWrite } ?? []
         notebookId = notebooks.first(where: { $0.role == .owner })?.id ?? notebooks.first?.id
         Task { await load() }
@@ -163,7 +163,7 @@ final class ShareModel {
 
     private func bestEffortPush(_ store: LocalStore) async {
         guard signedIn else { return }
-        let auth = AuthSession(config: environment.authConfig, store: KeychainTokenStore(accessGroup: environment.keychainGroup))
+        let auth = AuthSession(config: environment.authConfig, store: KeychainTokenStore(account: "cognito-\(environment.name)", accessGroup: environment.keychainGroup))
         let api = APIClient(baseURL: environment.apiURL) { try await auth.idToken() }
         let engine = SyncEngine(store: store, api: api, cache: cache)
         // Extensions get little time: give the push a few seconds, then leave the rest to the app.
