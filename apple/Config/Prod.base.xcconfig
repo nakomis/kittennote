@@ -1,0 +1,12 @@
+// Production environment (Release).
+//
+// Committed defaults. The Cognito values come from SSM and are written to Prod.xcconfig
+// (gitignored) by `scripts/set-config.sh prod`; that file overrides these when present.
+// Note `/$()/`: a literal `//` would start an xcconfig comment.
+
+KN_ENV = prod
+KN_API_URL = https:/$()/api.kittennote.nakomis.com
+KN_COGNITO_DOMAIN = login.nakomis.com
+KN_COGNITO_CLIENT_ID = REPLACE_ME_run_scripts_set-config_sh
+
+#include? "Prod.xcconfig"

@@ -19,6 +19,7 @@ If you find this useful, please consider buying me a coffee:
 - [Repository Layout](#repository-layout)
 - [Getting started](#getting-started)
   * [Importing from Evernote](#importing-from-evernote)
+  * [Apple apps](#apple-apps)
 - [Architecture Diagrams](#architecture-diagrams)
 - [Support](#support)
 
@@ -77,6 +78,18 @@ pnpm --filter kittennote-cli start import --env sandbox ~/evernote/*.enex
 ```
 
 Each `.enex` file becomes a notebook named after the file.
+
+### Apple apps
+
+```bash
+cd apple
+(cd KittenNoteShared && swift test)
+scripts/set-config.sh            # Cognito client ids from SSM (after the backend is deployed)
+xcodegen generate && open KittenNote.xcodeproj
+```
+
+Run the **KittenNote (Sandbox)** scheme on a Mac or an iPhone/iPad simulator. See
+[`apple/README.md`](apple/README.md) for configuration, the embedded editor, sync and TestFlight.
 
 ## Architecture Diagrams
 
