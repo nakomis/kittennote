@@ -25,7 +25,7 @@ Purr project: `KNOTE` (https://purr.nakomis.com). Branches/PRs carry the ref, e.
 - **Search** — no OpenSearch (its floor is ~$175/month). Apps use SQLite FTS5 locally. The web calls
   `GET /search`, which scans the caller's `plainText` index rows (fine at thousands of notes — revisit beyond that).
 - **Apple** — Swift/SwiftUI multiplatform (iOS + macOS), XcodeGen (`apple/project.yml`; the `.xcodeproj` is
-  generated, not committed). SwiftData local store. iOS share extension. Team `62YFUFBSFX`,
+  generated, not committed). Local SQLite store (FTS5 search, outbox) in the App Group container, shared with the iOS share extension. Team `62YFUFBSFX`,
   bundle `com.nakomis.kittennote`.
 - **MCP** — `mcp/` is a stdio MCP server (TypeScript) calling the API with a Cognito refresh token, to be added
   to meta-mcp as `kittennote`.

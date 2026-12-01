@@ -45,7 +45,7 @@ scripts/set-config.sh                      # writes Config/Sandbox.xcconfig and 
 
 It reads `/kittennote/{env}/cognito/apple-client-id` and `/kittennote/{env}/cognito/login-domain`. The
 generated files are gitignored. The `*.xcconfig.template` files show their shape. The Cognito app client
-must allow the callback URL `kittennote://callback`, the authorisation-code grant and the
+must allow the callback URL `kittennote://loggedin`, the authorisation-code grant and the
 `openid email profile` scopes.
 
 ## Editor

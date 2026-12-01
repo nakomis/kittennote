@@ -9,7 +9,7 @@ public struct AuthConfig: Sendable, Hashable {
     public var redirectURI: String
     public var scopes: [String]
 
-    public init(domain: String, clientId: String, redirectURI: String = "kittennote://callback",
+    public init(domain: String, clientId: String, redirectURI: String = "kittennote://loggedin",
                 scopes: [String] = ["openid", "email", "profile"]) {
         self.domain = domain
         self.clientId = clientId

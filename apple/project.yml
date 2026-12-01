@@ -62,7 +62,7 @@ targets:
                     - UIInterfaceOrientationPortraitUpsideDown
                     - UIInterfaceOrientationLandscapeLeft
                     - UIInterfaceOrientationLandscapeRight
-                # OAuth callback: kittennote://callback
+                # OAuth callback: kittennote://loggedin
                 CFBundleURLTypes:
                     - CFBundleURLName: com.nakomis.kittennote.oauth
                       CFBundleURLSchemes:

@@ -30,7 +30,7 @@ struct AuthTests {
         #expect(url.path == "/oauth2/authorize")
         #expect(items["response_type"] == "code")
         #expect(items["client_id"] == "client123")
-        #expect(items["redirect_uri"] == "kittennote://callback")
+        #expect(items["redirect_uri"] == "kittennote://loggedin")
         #expect(items["code_challenge"] == pkce.challenge)
         #expect(items["code_challenge_method"] == "S256")
         #expect(items["state"] == pkce.state)
@@ -51,10 +51,10 @@ struct AuthTests {
         let session = AuthSession(config: config, store: store, http: http)
         let pkce = PKCE()
         await #expect(throws: AuthError.stateMismatch) {
-            try await session.completeSignIn(callback: URL(string: "kittennote://callback?code=xyz&state=wrong")!, pkce: pkce)
+            try await session.completeSignIn(callback: URL(string: "kittennote://loggedin?code=xyz&state=wrong")!, pkce: pkce)
         }
         let tokens = try await session.completeSignIn(
-            callback: URL(string: "kittennote://callback?code=xyz&state=\(pkce.state)")!, pkce: pkce)
+            callback: URL(string: "kittennote://loggedin?code=xyz&state=\(pkce.state)")!, pkce: pkce)
         #expect(tokens.email == "boots@example.com")
         #expect(tokens.sub == "abc")
         #expect(try await session.idToken() == id)
