@@ -69,6 +69,8 @@ targets:
                           - kittennote
                 NSPhotoLibraryUsageDescription: KittenNote attaches the photos you choose to your notes.
                 NSCameraUsageDescription: KittenNote can take a photo to attach to a note.
+                # Only standard HTTPS/TLS: exempt from export compliance, so TestFlight doesn't ask.
+                ITSAppUsesNonExemptEncryption: false
                 # Environment, from the xcconfig files.
                 KN_ENV: $(KN_ENV)
                 KN_API_URL: $(KN_API_URL)
