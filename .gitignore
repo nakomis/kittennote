@@ -35,6 +35,10 @@ web/src/config/config.json
 # Embedded editor bundle copied into the Apple app at build time
 apple/KittenNoteShared/Sources/KittenNoteShared/Resources/editor/
 
+# Apple per-environment config generated from SSM by apple/scripts/set-config.sh
+apple/Config/Sandbox.xcconfig
+apple/Config/Prod.xcconfig
+
 # Coverage
 coverage/
 lcov.info

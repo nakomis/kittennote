@@ -14,7 +14,7 @@ Purr project: `KNOTE` (https://purr.nakomis.com). Branches/PRs carry the ref, e.
 - **Multi-user, invite-only** — shared Cognito pool (`/nakomis-infra/{env}/cognito/user-pool-id`). Everything is
   owned by a Cognito `sub`. Notebooks can be shared per user as `read` or `write`. Accounts are created by hand
   with `admin-create-user`; there is no self sign-up.
-- **Access control** — every handler resolves access through `infra/lambda/shared/access.ts`. Anything the caller
+- **Access control** — every handler resolves access through `infra/lambda/api/shared/access.ts`. Anything the caller
   cannot see answers **404, never 403**, so existence does not leak.
 - **Data** — DynamoDB single table `kittennote-{env}` (see `docs/data-model.md`). S3 bucket
   `kittennote-attachments-{account}-{env}` holds attachments under `notebooks/{notebookId}/{sha256}`, uploaded by
@@ -25,7 +25,7 @@ Purr project: `KNOTE` (https://purr.nakomis.com). Branches/PRs carry the ref, e.
 - **Search** — no OpenSearch (its floor is ~$175/month). Apps use SQLite FTS5 locally. The web calls
   `GET /search`, which scans the caller's `plainText` index rows (fine at thousands of notes — revisit beyond that).
 - **Apple** — Swift/SwiftUI multiplatform (iOS + macOS), XcodeGen (`apple/project.yml`; the `.xcodeproj` is
-  generated, not committed). SwiftData local store. iOS share extension. Team `62YFUFBSFX`,
+  generated, not committed). Local SQLite store (FTS5 search, outbox) in the App Group container, shared with the iOS share extension. Team `62YFUFBSFX`,
   bundle `com.nakomis.kittennote`.
 - **MCP** — `mcp/` is a stdio MCP server (TypeScript) calling the API with a Cognito refresh token, to be added
   to meta-mcp as `kittennote`.

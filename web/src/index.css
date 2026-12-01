@@ -1,0 +1,320 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "@fontsource-variable/geist";
+
+@custom-variant dark (&:is(.dark *));
+
+/* KittenNote palette: cream paper, charcoal ink, coral accent, a little teal. */
+:root {
+  --background: #f4ecdb;
+  --foreground: #2b2724;
+  --card: #fdf8ec;
+  --card-foreground: #2b2724;
+  --paper: #fdf8ec;
+  --list: #f7f0e0;
+  --muted: #ebe2cd;
+  --muted-foreground: #6b6259;
+  --border: #ddd2b9;
+  --primary: #f26b4f;
+  --primary-foreground: #2b1810;
+  --secondary: #2f8f8a;
+  --secondary-foreground: #ffffff;
+  --destructive: #b8362a;
+  --ring: #f26b4f;
+  --sidebar: #2f2a27;
+  --sidebar-foreground: #f1e9d8;
+  --sidebar-muted: #a89f92;
+  --sidebar-accent: #433b36;
+  --mark: #fde68a;
+}
+
+.dark {
+  --background: #1d1a18;
+  --foreground: #ece4d4;
+  --card: #2a2623;
+  --card-foreground: #ece4d4;
+  --paper: #2a2623;
+  --list: #221f1c;
+  --muted: #38322e;
+  --muted-foreground: #a39a8d;
+  --border: #433c37;
+  --primary: #f26b4f;
+  --primary-foreground: #2b1810;
+  --secondary: #52b3ad;
+  --secondary-foreground: #10201f;
+  --destructive: #e5584b;
+  --ring: #f26b4f;
+  --sidebar: #171412;
+  --sidebar-foreground: #ece4d4;
+  --sidebar-muted: #8f877b;
+  --sidebar-accent: #2a2522;
+  --mark: #7a5f12;
+}
+
+@theme inline {
+  --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-paper: var(--paper);
+  --color-list: var(--list);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-destructive: var(--destructive);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-muted: var(--sidebar-muted);
+  --color-sidebar-accent: var(--sidebar-accent);
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+  }
+  mark {
+    background: var(--mark);
+    color: inherit;
+    border-radius: 2px;
+    padding: 0 1px;
+  }
+}
+
+/* ── Editor surface (shared by the web app and the embeddable bundle) ─────────── */
+
+.kn-prose {
+  min-height: 12rem;
+  outline: none;
+  line-height: 1.65;
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+.kn-prose > * + * {
+  margin-top: 0.6em;
+}
+.kn-prose h1 {
+  font-size: 1.7rem;
+  font-weight: 700;
+  line-height: 1.25;
+  margin-top: 1em;
+}
+.kn-prose h2 {
+  font-size: 1.35rem;
+  font-weight: 650;
+  line-height: 1.3;
+  margin-top: 0.9em;
+}
+.kn-prose h3 {
+  font-size: 1.15rem;
+  font-weight: 600;
+  margin-top: 0.8em;
+}
+.kn-prose ul {
+  list-style: disc;
+  padding-left: 1.5rem;
+}
+.kn-prose ol {
+  list-style: decimal;
+  padding-left: 1.5rem;
+}
+.kn-prose li > p {
+  margin: 0;
+}
+.kn-prose blockquote {
+  border-left: 3px solid var(--primary);
+  padding-left: 0.9rem;
+  color: var(--muted-foreground);
+}
+.kn-prose code {
+  background: var(--muted);
+  border-radius: 4px;
+  padding: 0.1em 0.35em;
+  font-size: 0.9em;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.kn-prose pre {
+  background: var(--muted);
+  border-radius: 8px;
+  padding: 0.75rem 1rem;
+  overflow-x: auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.9em;
+}
+.kn-prose pre code {
+  background: none;
+  padding: 0;
+}
+.kn-prose hr {
+  border: 0;
+  border-top: 1px solid var(--border);
+  margin: 1.2em 0;
+}
+.kn-prose a {
+  color: var(--secondary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.kn-prose ul[data-type="taskList"] {
+  list-style: none;
+  padding-left: 0.25rem;
+}
+.kn-prose ul[data-type="taskList"] li {
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-start;
+}
+.kn-prose ul[data-type="taskList"] li > label {
+  margin-top: 0.3em;
+  user-select: none;
+}
+.kn-prose ul[data-type="taskList"] li > div {
+  flex: 1;
+}
+.kn-prose ul[data-type="taskList"] li[data-checked="true"] > div {
+  opacity: 0.6;
+  text-decoration: line-through;
+}
+.kn-prose ul[data-type="taskList"] input[type="checkbox"] {
+  accent-color: var(--primary);
+  width: 1rem;
+  height: 1rem;
+}
+.kn-prose table {
+  border-collapse: collapse;
+  width: 100%;
+  table-layout: fixed;
+  overflow: hidden;
+}
+.kn-prose th,
+.kn-prose td {
+  border: 1px solid var(--border);
+  padding: 0.35rem 0.55rem;
+  vertical-align: top;
+  position: relative;
+}
+.kn-prose th {
+  background: var(--muted);
+  font-weight: 600;
+  text-align: left;
+}
+.kn-prose .selectedCell::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--primary) 20%, transparent);
+  pointer-events: none;
+}
+.kn-prose p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  color: var(--muted-foreground);
+  pointer-events: none;
+}
+.kn-image {
+  display: block;
+  line-height: 0;
+}
+.kn-image img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 6px;
+}
+.kn-image.is-selected img {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.kn-image-loading {
+  display: inline-block;
+  width: 100%;
+  height: 6rem;
+  border-radius: 6px;
+  background: var(--muted);
+  animation: kn-pulse 1.4s ease-in-out infinite;
+}
+.kn-image-missing {
+  display: inline-block;
+  padding: 0.5rem 0.75rem;
+  line-height: 1.4;
+  border: 1px dashed var(--border);
+  border-radius: 6px;
+  color: var(--muted-foreground);
+  font-size: 0.875rem;
+}
+.kn-file {
+  display: block;
+}
+.kn-file-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  max-width: 100%;
+  border: 1px solid var(--border);
+  background: var(--muted);
+  border-radius: 999px;
+  padding: 0.3rem 0.8rem;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+.kn-file-chip:hover {
+  border-color: var(--primary);
+}
+.kn-file.ProseMirror-selectednode .kn-file-chip {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.kn-file-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kn-file-size {
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+}
+.kn-embed {
+  background: var(--paper);
+  color: var(--foreground);
+}
+.kn-embed .kn-prose {
+  min-height: 0;
+}
+
+@keyframes kn-pulse {
+  50% {
+    opacity: 0.5;
+  }
+}
+
+.menu-item {
+  display: flex;
+  align-items: center;
+  padding: 0.4rem 0.6rem;
+  border-radius: 4px;
+  cursor: pointer;
+  outline: none;
+}
+.menu-item[data-highlighted] {
+  background: var(--muted);
+}
+.menu-item[data-disabled] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
