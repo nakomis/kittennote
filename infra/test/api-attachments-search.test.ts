@@ -127,6 +127,10 @@ describe('attachments', () => {
     expect(confirmed.status).toBe(200);
     expect(confirmed.body.version).toBe(2);
     expect((await call(ALICE, 'GET', `/notes/${note.id}/attachments/${sha}`)).status).toBe(200);
+
+    // The thumbnail can only be known once the image is confirmed.
+    const list = await call(ALICE, 'GET', `/notebooks/${nb}/notes`);
+    expect(list.body.items[0].thumbnailId).toBe(sha);
   });
 
   test("GET is refused (404) for ids not in the note's attachments map", async () => {

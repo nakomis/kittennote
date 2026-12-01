@@ -11,7 +11,7 @@ import { resolveNote } from '../shared/access';
 import { BUCKET, ddb, keys, lineage, nextSeq, nowIso, padSeq, s3, TABLE } from '../shared/db';
 import { badRequest, isConditionFailure, notFound, tooLarge } from '../shared/errors';
 import { type ApiRequest, type ApiResponse, ok } from '../shared/http';
-import { type NoteItem, toNote } from '../shared/notes';
+import { loadDoc, type NoteItem, thumbnailOf, toNote } from '../shared/notes';
 import * as v from '../shared/validate';
 
 export const MAX_ATTACHMENT_BYTES = 100 * 1024 * 1024;
@@ -107,14 +107,19 @@ export async function confirmAttachment(req: ApiRequest): Promise<ApiResponse> {
   if (width) attachment.width = width;
   if (height) attachment.height = height;
 
+  // Importers save the doc first and confirm its images afterwards, so the note's thumbnail can
+  // only be worked out now that this image is on the attachments map.
+  const thumbnailId =
+    note.thumbnailId ??
+    thumbnailOf(await loadDoc(note), { ...(note.attachments ?? {}), [sha256]: attachment });
+
   const seq = await nextSeq(note.notebookId);
   try {
     const res = await ddb.send(
       new UpdateCommand({
         TableName: TABLE,
         Key: keys.note(note.notebookId, note.id),
-        UpdateExpression:
-          'SET #attachments.#att = :att, #seq = :seq, #gsi2sk = :gsi2sk, #writtenAt = :now, #supersedes = :supersedes ADD #version :one',
+        UpdateExpression: `SET #attachments.#att = :att, #seq = :seq, #gsi2sk = :gsi2sk, #writtenAt = :now, #supersedes = :supersedes${thumbnailId ? ', #thumbnailId = :thumbnailId' : ''} ADD #version :one`,
         ConditionExpression: 'attribute_exists(#pk) AND attribute_not_exists(#deleted)',
         ExpressionAttributeNames: {
           '#attachments': 'attachments',
@@ -126,9 +131,11 @@ export async function confirmAttachment(req: ApiRequest): Promise<ApiResponse> {
           '#supersedes': 'supersedes',
           '#pk': 'pk',
           '#deleted': 'deleted',
+          ...(thumbnailId ? { '#thumbnailId': 'thumbnailId' } : {}),
         },
         ExpressionAttributeValues: {
           ':att': attachment,
+          ...(thumbnailId ? { ':thumbnailId': thumbnailId } : {}),
           ':seq': seq,
           ':gsi2sk': padSeq(seq),
           ':one': 1,
