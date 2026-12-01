@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KittenNote editor (placeholder)</title>
+<!--
+  Fallback used only when the real TipTap bundle (web/dist-editor, copied in by
+  apple/scripts/build-editor.sh) wasn't available at build time. It speaks the same bridge but is
+  deliberately READ-ONLY: it renders the doc as HTML, and never reports changes, so a build without
+  the real editor can't damage a note's formatting.
+-->
+<style>
+  :root { color-scheme: light dark; --fg: #1d1d1f; --muted: #6e6e73; --bg: #ffffff; --accent: #f26b4f; }
+  @media (prefers-color-scheme: dark) { :root { --fg: #f5f5f7; --muted: #a1a1a6; --bg: #1c1c1e; } }
+  html, body { margin: 0; background: var(--bg); color: var(--fg);
+    font: 17px/1.5 -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif; }
+  #banner { font-size: 13px; color: var(--muted); padding: 8px 16px; border-bottom: 1px solid rgba(127,127,127,.25); }
+  #doc { padding: 12px 16px 48px; }
+  img { max-width: 100%; height: auto; border-radius: 6px; }
+  pre { background: rgba(127,127,127,.12); padding: 8px; border-radius: 6px; overflow-x: auto; }
+  blockquote { border-left: 3px solid var(--accent); margin-left: 0; padding-left: 12px; color: var(--muted); }
+  table { border-collapse: collapse; } td, th { border: 1px solid rgba(127,127,127,.4); padding: 4px 8px; }
+  a { color: var(--accent); }
+  .file { display: inline-block; padding: 6px 10px; border: 1px solid rgba(127,127,127,.4); border-radius: 6px; }
+</style>
+</head>
+<body>
+<div id="banner">Preview only — the full editor wasn't bundled into this build.</div>
+<div id="doc"></div>
+<script>
+(function () {
+  const post = (msg) => { try { window.webkit.messageHandlers.kittennote.postMessage(msg); } catch (e) {} };
+  const urls = {};
+  const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const srcFor = (src) => {
+    if (typeof src === 'string' && src.startsWith('kn-attachment:')) {
+      const id = src.slice('kn-attachment:'.length);
+      if (urls[id]) return urls[id];
+      post({ type: 'requestAttachment', id });
+      return '';
+    }
+    return src;
+  };
+  const marks = (html, ms) => (ms || []).reduce((h, m) => {
+    switch (m.type) {
+      case 'bold': return '<strong>' + h + '</strong>';
+      case 'italic': return '<em>' + h + '</em>';
+      case 'underline': return '<u>' + h + '</u>';
+      case 'strike': return '<s>' + h + '</s>';
+      case 'code': return '<code>' + h + '</code>';
+      case 'highlight': return '<mark>' + h + '</mark>';
+      case 'link': return '<a href="' + esc(m.attrs && m.attrs.href) + '">' + h + '</a>';
+      default: return h;
+    }
+  }, html);
+  const kids = (n) => (n.content || []).map(render).join('');
+  function render(n) {
+    const a = n.attrs || {};
+    switch (n.type) {
+      case 'doc': return kids(n);
+      case 'text': return marks(esc(n.text), n.marks);
+      case 'paragraph': return '<p>' + (kids(n) || '<br>') + '</p>';
+      case 'heading': { const l = Math.min(6, Math.max(1, a.level || 1)); return '<h' + l + '>' + kids(n) + '</h' + l + '>'; }
+      case 'bulletList': return '<ul>' + kids(n) + '</ul>';
+      case 'orderedList': return '<ol>' + kids(n) + '</ol>';
+      case 'listItem': return '<li>' + kids(n) + '</li>';
+      case 'taskList': return '<ul style="list-style:none;padding-left:4px">' + kids(n) + '</ul>';
+      case 'taskItem': return '<li>' + (a.checked ? '☑︎ ' : '☐ ') + kids(n) + '</li>';
+      case 'blockquote': return '<blockquote>' + kids(n) + '</blockquote>';
+      case 'codeBlock': return '<pre><code>' + kids(n) + '</code></pre>';
+      case 'horizontalRule': return '<hr>';
+      case 'hardBreak': return '<br>';
+      case 'image': return '<img data-src="' + esc(a.src) + '" src="' + esc(srcFor(a.src)) + '" alt="' + esc(a.alt) + '">';
+      case 'fileAttachment': return '<span class="file">📎 ' + esc(a.filename || 'Attachment') + '</span>';
+      case 'table': return '<table>' + kids(n) + '</table>';
+      case 'tableRow': return '<tr>' + kids(n) + '</tr>';
+      case 'tableHeader': return '<th>' + kids(n) + '</th>';
+      case 'tableCell': return '<td>' + kids(n) + '</td>';
+      default: return kids(n);
+    }
+  }
+  const root = document.getElementById('doc');
+  const reportHeight = () => post({ type: 'height', value: document.documentElement.scrollHeight });
+  document.addEventListener('click', (e) => {
+    const link = e.target.closest('a');
+    if (link) { e.preventDefault(); post({ type: 'openLink', href: link.getAttribute('href') }); }
+  });
+  window.kittennote = {
+    setDoc(doc) { root.innerHTML = render(doc || { type: 'doc', content: [] }); reportHeight(); },
+    setAttachmentUrl(id, url) {
+      urls[id] = url;
+      document.querySelectorAll('img[data-src="kn-attachment:' + id + '"]').forEach((img) => { img.src = url; });
+    },
+    insertAttachment() {},
+    focus() {},
+    exec() {},
+  };
+  post({ type: 'ready' });
+})();
+</script>
+</body>
+</html>
