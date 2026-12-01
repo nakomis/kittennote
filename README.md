@@ -20,6 +20,7 @@ If you find this useful, please consider buying me a coffee:
 - [Getting started](#getting-started)
   * [Importing from Evernote](#importing-from-evernote)
   * [MCP server](#mcp-server)
+  * [Apple apps](#apple-apps)
 - [Architecture Diagrams](#architecture-diagrams)
 - [Support](#support)
 
@@ -113,6 +114,18 @@ description = "KittenNote notes (kittennote.nakomis.com): search, read, create a
 command = ["/Users/martinmu_1/repos/nakomis/kittennote/mcp/kittennote-mcp-launch.sh"]
 env = {KITTENNOTE_ENV = "prod"}
 ```
+
+### Apple apps
+
+```bash
+cd apple
+(cd KittenNoteShared && swift test)
+scripts/set-config.sh            # Cognito client ids from SSM (after the backend is deployed)
+xcodegen generate && open KittenNote.xcodeproj
+```
+
+Run the **KittenNote (Sandbox)** scheme on a Mac or an iPhone/iPad simulator. See
+[`apple/README.md`](apple/README.md) for configuration, the embedded editor, sync and TestFlight.
 
 ## Architecture Diagrams
 

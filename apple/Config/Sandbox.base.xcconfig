@@ -1,0 +1,12 @@
+// Sandbox environment (Debug-Sandbox and Release-Sandbox).
+//
+// Committed defaults. The Cognito values come from SSM and are written to Sandbox.xcconfig
+// (gitignored) by `scripts/set-config.sh sandbox`; that file overrides these when present.
+// Note `/$()/`: a literal `//` would start an xcconfig comment.
+
+KN_ENV = sandbox
+KN_API_URL = https:/$()/api.kittennote.sandbox.nakomis.com
+KN_COGNITO_DOMAIN = login.sandbox.nakomis.com
+KN_COGNITO_CLIENT_ID = REPLACE_ME_run_scripts_set-config_sh
+
+#include? "Sandbox.xcconfig"
