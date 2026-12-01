@@ -17,6 +17,7 @@ If you find this useful, please consider buying me a coffee:
 - [Repository Layout](#repository-layout)
 - [Getting started](#getting-started)
   * [Importing from Evernote](#importing-from-evernote)
+  * [MCP server](#mcp-server)
 - [Architecture Diagrams](#architecture-diagrams)
 - [Support](#support)
 
@@ -74,7 +75,42 @@ In the Evernote desktop app, right-click each notebook → **Export notebook…*
 pnpm --filter kittennote-cli start import --env sandbox ~/evernote/*.enex
 ```
 
-Each `.enex` file becomes a notebook named after the file.
+Each `.enex` file becomes a notebook named after the file (a ` (53 notes)` suffix is dropped), or use
+`--notebook NAME` to put everything in one. Sign in first:
+
+```bash
+# once per environment: opens the browser (Cognito, PKCE). Needs AWS credentials the first time
+# only, to read the client id from SSM; the config is then cached in ~/.config/kittennote/{env}.json
+# and the refresh token is kept in the macOS Keychain (service "kittennote").
+pnpm --filter kittennote-cli start login --env sandbox
+
+# parse only: prints counts (notes, resources, warnings, errors), never any note content
+pnpm --filter kittennote-cli start import --dry-run ~/evernote/*.enex
+```
+
+Imports are idempotent: each note's id is derived from the file name, title and created date, so
+re-running after a failure creates nothing twice. The summary ends with the failure count and the exit
+code is non-zero if any note failed.
+
+### MCP server
+
+`mcp/` is a stdio MCP server. It uses the same refresh-token flow as the CLI and never opens a browser:
+run `kittennote login --env prod` first (otherwise every tool answers with that instruction).
+
+Tools: `search_notes`, `get_note` (as Markdown), `list_notebooks`, `list_notes`, `create_note`,
+`update_note`, `tag_note`, `move_note`, `list_tags`. Notebook arguments accept a name
+(case-insensitive) or an id. `update_note` edits against the note's current version and reports a
+conflict copy if the server made one.
+
+Add it to meta-mcp (`mcps/meta-mcp/config.toml`):
+
+```toml
+[[mcps]]
+name = "kittennote"
+description = "KittenNote notes (kittennote.nakomis.com): search, read, create and tag notes"
+command = ["/Users/martinmu_1/repos/nakomis/kittennote/mcp/kittennote-mcp-launch.sh"]
+env = {KITTENNOTE_ENV = "prod"}
+```
 
 ## Architecture Diagrams
 
