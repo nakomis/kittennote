@@ -11,7 +11,7 @@ import {
   type NoteSummary,
   plainTextOf,
   snippetOf,
-} from '@kittennote/core';
+} from '@kittennote/core/model';
 import { BUCKET, queryAll, s3 } from './db';
 
 export interface NoteItem {

@@ -1,5 +1,5 @@
 /** Request-body validation helpers. Everything throws 400 (or 413) on bad input. */
-import { type Doc, isSafeUrl, validateDoc } from '@kittennote/core';
+import { type Doc, isSafeUrl, validateDoc } from '@kittennote/core/model';
 import { badRequest, tooLarge } from './errors';
 import { MAX_DOC_BYTES } from './notes';
 

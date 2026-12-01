@@ -1,4 +1,4 @@
-import type { Doc } from '@kittennote/core';
+import type { Doc } from '@kittennote/core/model';
 import type { APIGatewayProxyEventV2WithJWTAuthorizer } from 'aws-lambda';
 import { handle } from '../lambda/api/router';
 

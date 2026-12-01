@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { Doc } from '@kittennote/core';
+import type { Doc } from '@kittennote/core/model';
 import { forgetKnownUsers } from '../lambda/api/shared/users';
 import { ALICE, BOB, call, makeNote, makeNotebook, share, textDoc } from './api-helpers';
 import { installFakes } from './fakes';

@@ -6,7 +6,7 @@ import {
   type AttachmentUrlResponse,
   isSha256,
   type UploadUrlResponse,
-} from '@kittennote/core';
+} from '@kittennote/core/model';
 import { resolveNote } from '../shared/access';
 import { BUCKET, ddb, keys, lineage, nextSeq, nowIso, padSeq, s3, TABLE } from '../shared/db';
 import { badRequest, isConditionFailure, notFound, tooLarge } from '../shared/errors';

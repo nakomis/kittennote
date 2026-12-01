@@ -1,4 +1,4 @@
-import { newId } from '@kittennote/core';
+import { newId } from '@kittennote/core/model';
 import { forgetKnownUsers } from '../lambda/api/shared/users';
 import { ALICE, BOB, call, makeNote, makeNotebook, share, textDoc } from './api-helpers';
 import { installFakes } from './fakes';

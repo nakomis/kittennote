@@ -8,8 +8,8 @@
  */
 
 import { GetCommand, QueryCommand } from '@aws-sdk/lib-dynamodb';
-import type { Role } from '@kittennote/core';
-import { isId } from '@kittennote/core';
+import type { Role } from '@kittennote/core/model';
+import { isId } from '@kittennote/core/model';
 import { batchGet, ddb, GSI1, keys, queryAll, TABLE } from './db';
 import { forbidden, notFound } from './errors';
 import type { NoteItem } from './notes';

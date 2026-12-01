@@ -1,5 +1,5 @@
 import { UpdateCommand } from '@aws-sdk/lib-dynamodb';
-import type { TagCount } from '@kittennote/core';
+import type { TagCount } from '@kittennote/core/model';
 import { visibleNotebooks } from '../shared/access';
 import { ddb, keys, lineage, nextSeq, nowIso, padSeq, TABLE } from '../shared/db';
 import { badRequest, isConditionFailure } from '../shared/errors';

@@ -1,5 +1,5 @@
 import { TransactWriteCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
-import { type Notebook, newId } from '@kittennote/core';
+import { type Notebook, newId } from '@kittennote/core/model';
 import {
   type MetaItem,
   type NotebookAccess,

@@ -1,4 +1,4 @@
-import type { SearchResult } from '@kittennote/core';
+import type { SearchResult } from '@kittennote/core/model';
 import { type NotebookAccess, resolveNotebook, visibleNotebooks } from '../shared/access';
 import { badRequest } from '../shared/errors';
 import { type ApiRequest, type ApiResponse, ok } from '../shared/http';

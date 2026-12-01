@@ -1,5 +1,5 @@
 import { GetCommand, TransactWriteCommand } from '@aws-sdk/lib-dynamodb';
-import type { Share, ShareRole } from '@kittennote/core';
+import type { Share, ShareRole } from '@kittennote/core/model';
 import { resolveNotebook } from '../shared/access';
 import { ddb, keys, queryAll, TABLE } from '../shared/db';
 import { badRequest, forbidden, HttpError, notFound } from '../shared/errors';

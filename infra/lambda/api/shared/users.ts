@@ -1,7 +1,7 @@
 /** User profiles: upserted from the ID token on a user's first call, looked up by email for shares. */
 
 import { GetCommand, PutCommand, QueryCommand } from '@aws-sdk/lib-dynamodb';
-import type { User } from '@kittennote/core';
+import type { User } from '@kittennote/core/model';
 import type { Caller } from './access';
 import { ddb, GSI1, keys, TABLE } from './db';
 

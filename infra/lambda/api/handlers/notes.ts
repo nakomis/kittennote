@@ -5,7 +5,7 @@ import {
   TransactWriteCommand,
   UpdateCommand,
 } from '@aws-sdk/lib-dynamodb';
-import { type Doc, isId, type Note, newId, type UpdateNoteResponse } from '@kittennote/core';
+import { type Doc, isId, type Note, newId, type UpdateNoteResponse } from '@kittennote/core/model';
 import {
   type Caller,
   requireRole,

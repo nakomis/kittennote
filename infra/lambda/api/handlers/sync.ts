@@ -1,5 +1,5 @@
 import { QueryCommand } from '@aws-sdk/lib-dynamodb';
-import type { SyncResponse } from '@kittennote/core';
+import type { SyncResponse } from '@kittennote/core/model';
 import { visibleNotebooks } from '../shared/access';
 import { ddb, GSI2, padSeq, TABLE } from '../shared/db';
 import { badRequest } from '../shared/errors';
