@@ -20,8 +20,10 @@ let package = Package(
             name: "KittenNoteShared",
             // `Resources/placeholder/editor.html` is committed; `Resources/editor/` is the web team's
             // embeddable TipTap bundle, copied in by apple/scripts/build-editor.sh (gitignored).
-            // `.copy` keeps the directory structure Vite's relative asset paths rely on.
-            resources: [.copy("Resources")],
+            // `.copy` keeps the directory structure Vite's relative asset paths rely on. editor/ and
+            // placeholder/ go to the bundle root: on iOS a bundle is flat, and a top-level folder named
+            // "Resources" makes codesign mistake it for a macOS-style bundle ("bundle format unrecognized").
+            resources: [.copy("Resources/editor"), .copy("Resources/placeholder")],
             linkerSettings: [.linkedLibrary("sqlite3")]
         ),
         .testTarget(

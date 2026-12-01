@@ -44,7 +44,7 @@ fi
 
 if [[ -d "$dist" ]]; then
   mkdir -p "$dest"
-  rsync -a --delete "$dist/" "$dest/"
+  rsync -a --delete --exclude .gitkeep "$dist/" "$dest/"
   echo "Copied $dist → $dest"
 else
   echo "warning: no web/dist-editor — the app will use the read-only placeholder editor"

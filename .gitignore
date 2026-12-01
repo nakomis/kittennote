@@ -33,7 +33,8 @@ cdk.out/
 web/src/config/config.json
 
 # Embedded editor bundle copied into the Apple app at build time
-apple/KittenNoteShared/Sources/KittenNoteShared/Resources/editor/
+apple/KittenNoteShared/Sources/KittenNoteShared/Resources/editor/*
+!apple/KittenNoteShared/Sources/KittenNoteShared/Resources/editor/.gitkeep
 
 # Apple per-environment config generated from SSM by apple/scripts/set-config.sh
 apple/Config/Sandbox.xcconfig

@@ -44,7 +44,7 @@ public enum EditorEvent: Sendable, Equatable {
 /// Where the editor's files come from: the web team's bundle if the build copied it in, else the
 /// committed read-only placeholder.
 public enum EditorBundle {
-    public static var resourcesDirectory: URL? { Bundle.module.url(forResource: "Resources", withExtension: nil) }
+    public static var resourcesDirectory: URL? { Bundle.module.resourceURL }
 
     /// (directory to serve, entry file name).
     public static func locate() -> (directory: URL, entry: String, isPlaceholder: Bool)? {
