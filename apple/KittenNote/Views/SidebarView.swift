@@ -35,17 +35,17 @@ struct SidebarView: View {
                 ToolbarItem(placement: .topBarLeading) {
                     NavigationLink { SettingsView() } label: { Label("Settings", systemImage: "gearshape") }
                 }
-                ToolbarItem(placement: .bottomBar) { SyncStatusView() }
             #endif
         }
-        #if os(macOS)
-            .safeAreaInset(edge: .bottom) {
-                SyncStatusView()
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 8)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-        #endif
+        // A bottom inset rather than a .bottomBar toolbar item: on iOS 26 the toolbar squeezes the
+        // item into a small glass capsule and truncates "Synced" to "S…".
+        .safeAreaInset(edge: .bottom) {
+            SyncStatusView()
+                .fixedSize()
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
         .refreshable { await model.syncNow() }
         .task(id: model.dataVersion) { reload() }
         .sheet(item: $renaming) { nb in

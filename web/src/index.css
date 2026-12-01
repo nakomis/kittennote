@@ -292,6 +292,8 @@
 .kn-embed {
   background: var(--paper);
   color: var(--foreground);
+  box-sizing: border-box;
+  min-height: 100vh;
 }
 .kn-embed .kn-prose {
   min-height: 0;

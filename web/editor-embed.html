@@ -5,7 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
     <title>KittenNote editor</title>
     <style>
-      html, body { background: transparent; margin: 0; }
+      /* The page fills the web view (which scrolls itself), so the paper colour runs to the bottom
+         instead of stopping where the text ends. */
+      html, body { background: var(--paper); margin: 0; min-height: 100%; }
     </style>
   </head>
   <body>
