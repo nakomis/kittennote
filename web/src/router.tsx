@@ -3,6 +3,8 @@ import type { Nav } from '@/components/Workspace';
 import Home from '@/routes/Home';
 import LoggedIn from '@/routes/LoggedIn';
 import Logout from '@/routes/Logout';
+import Privacy from '@/routes/Privacy';
+import Support from '@/routes/Support';
 
 const VIEWS = ['all', 'notebook', 'tag', 'shared', 'trash', 'search', 'import'] as const;
 
@@ -42,7 +44,26 @@ const logoutRoute = createRoute({
   component: Logout,
 });
 
-const routeTree = rootRoute.addChildren([indexRoute, loggedInRoute, logoutRoute]);
+// Public pages: no auth guard, they render without signing in.
+const privacyRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/privacy',
+  component: Privacy,
+});
+
+const supportRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/support',
+  component: Support,
+});
+
+const routeTree = rootRoute.addChildren([
+  indexRoute,
+  loggedInRoute,
+  logoutRoute,
+  privacyRoute,
+  supportRoute,
+]);
 
 export const router = createRouter({ routeTree });
 

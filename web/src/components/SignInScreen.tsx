@@ -19,6 +19,15 @@ export function SignInScreen({ error, onSignIn }: Props) {
         </p>
       )}
       <Button onClick={onSignIn}>Sign in</Button>
+      <p className="text-xs text-muted-foreground">
+        <a href="/privacy" className="underline">
+          Privacy
+        </a>{' '}
+        &middot;{' '}
+        <a href="/support" className="underline">
+          Support
+        </a>
+      </p>
     </main>
   );
 }
