@@ -1,0 +1,9 @@
+node_modules
+dist
+dist-editor
+coverage
+*.local
+.DS_Store
+
+# Per-environment config, written by scripts/set-config.sh (template is committed)
+src/config/config.json
