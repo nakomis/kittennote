@@ -1,0 +1,22 @@
+packages:
+  - packages/*
+  - infra
+  - web
+  - cli
+  - mcp
+
+# pnpm does NOT run dependency build/postinstall scripts unless allowed here.
+# esbuild is needed by CDK's NodejsFunction bundling and by Vite.
+allowBuilds:
+  esbuild: true
+  '@parcel/watcher': false
+  unrs-resolver: false
+
+# Jest's CJS runner chokes on the pure-ESM @nodable/entities pulled in by newer
+# @aws-sdk/xml-builder (nakostat NAKO-35).
+overrides:
+  '@aws-sdk/xml-builder': 3.972.19
+
+# Refuse versions published in the last 24h (supply-chain defence). Only affects
+# resolution; CI installs with --frozen-lockfile.
+minimumReleaseAge: 1440
