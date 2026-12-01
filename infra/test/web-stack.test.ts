@@ -161,6 +161,16 @@ describe('WebStack — sandbox', () => {
   });
 });
 
+describe('WebStack — sandbox smoke-test auth', () => {
+  test('only the sandbox MCP client allows admin password auth', () => {
+    const clients = makeTemplate('sandbox').findResources('AWS::Cognito::UserPoolClient');
+    const withAdmin = Object.values(clients)
+      .filter((c) => c.Properties.ExplicitAuthFlows?.includes('ALLOW_ADMIN_USER_PASSWORD_AUTH'))
+      .map((c) => c.Properties.ClientName);
+    expect(withAdmin).toEqual(['kittennote-mcp-sandbox']);
+  });
+});
+
 describe('WebStack — prod', () => {
   const template = makeTemplate('prod');
 
@@ -170,6 +180,13 @@ describe('WebStack — prod', () => {
       CallbackURLs: ['https://kittennote.nakomis.com/loggedin'],
       LogoutURLs: ['https://kittennote.nakomis.com/logout'],
     });
+  });
+
+  test('no client allows admin password auth on prod', () => {
+    const clients = template.findResources('AWS::Cognito::UserPoolClient');
+    for (const client of Object.values(clients)) {
+      expect(client.Properties.ExplicitAuthFlows).not.toContain('ALLOW_ADMIN_USER_PASSWORD_AUTH');
+    }
   });
 
   test('prod bucket is retained', () => {

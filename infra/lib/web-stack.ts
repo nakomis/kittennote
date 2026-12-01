@@ -80,11 +80,12 @@ export class WebStack extends cdk.Stack {
       clientName: string,
       callbackUrls: string[],
       logoutUrls?: string[],
+      adminUserPassword = false,
     ): cognito.UserPoolClient => {
       const client = new cognito.UserPoolClient(this, constructId, {
         userPoolClientName: clientName,
         userPool,
-        authFlows: { userSrp: true },
+        authFlows: { userSrp: true, adminUserPassword },
         generateSecret: false,
         oAuth: {
           flows: { authorizationCodeGrant: true },
@@ -123,7 +124,16 @@ export class WebStack extends cdk.Stack {
       ['kittennote://loggedin'],
       ['kittennote://logout'],
     );
-    this.mcpClient = publicClient('McpClient', `kittennote-mcp-${deployEnv}`, [MCP_CALLBACK_URL]);
+    // Sandbox only: ADMIN_USER_PASSWORD_AUTH lets scripts/smoke-test.sh sign the test users in with
+    // IAM credentials (it is an admin API, not a public login path), so the deployed API can be
+    // exercised end to end. Never on prod.
+    this.mcpClient = publicClient(
+      'McpClient',
+      `kittennote-mcp-${deployEnv}`,
+      [MCP_CALLBACK_URL],
+      undefined,
+      !isProd,
+    );
 
     // ── S3 + CloudFront ──────────────────────────────────────────────────────
     this.bucket = new s3.Bucket(this, 'SpaBucket', {

@@ -16,6 +16,6 @@
     "rootDir": "..",
     "types": ["node", "jest"]
   },
-  "include": ["bin", "lib", "lambda", "test"],
+  "include": ["bin", "lib", "lambda", "test", "scripts"],
   "exclude": ["node_modules", "dist", "cdk.out", "*.out"]
 }
