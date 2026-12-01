@@ -214,6 +214,8 @@ jobs:
         if: needs.changes.outputs.web == 'true' || github.event_name == 'workflow_dispatch'
         working-directory: web
         run: bash scripts/set-config.sh sandbox
+      - name: Stamp web version
+        run: cp infra/version.json web/src/version.json
       - name: Build web
         if: needs.changes.outputs.web == 'true' || github.event_name == 'workflow_dispatch'
         run: pnpm --filter kittennote-web build
@@ -276,6 +278,8 @@ jobs:
         if: needs.changes.outputs.web == 'true'
         working-directory: web
         run: bash scripts/set-config.sh prod
+      - name: Stamp web version
+        run: cp infra/version.json web/src/version.json
       - name: Build web
         if: needs.changes.outputs.web == 'true'
         run: pnpm --filter kittennote-web build
