@@ -1,3 +1,5 @@
+<img src="docs/logo.png" alt="KittenNote logo" width="200" align="right"/>
+
 # KittenNote — your notes, your cloud, your cats
 
 Personal Evernote replacement: rich-text notes with web, iOS and macOS apps, offline sync and shared notebooks.
