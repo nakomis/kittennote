@@ -1,0 +1,317 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+# Check out the post-merge state on PRs so CI validates what will land on main,
+# not just the branch tip. Falls back to the commit SHA on push/workflow_dispatch.
+env:
+  CHECKOUT_REF: ${{ github.event_name == 'pull_request' && format('refs/pull/{0}/merge', github.event.pull_request.number) || github.sha }}
+
+jobs:
+  # ── Path-change detection ─────────────────────────────────────────────────────
+  changes:
+    name: Detect changed paths
+    runs-on: ubuntu-latest
+    outputs:
+      infra: ${{ steps.filter.outputs.infra }}
+      web: ${{ steps.filter.outputs.web }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.CHECKOUT_REF }}
+      - uses: dorny/paths-filter@v4
+        id: filter
+        with:
+          # packages/core is bundled into both the Lambda and the web app.
+          filters: |
+            infra:
+              - 'infra/**'
+              - 'packages/**'
+              - 'package.json'
+              - 'pnpm-lock.yaml'
+              - 'pnpm-workspace.yaml'
+              - '.github/workflows/ci.yml'
+            web:
+              - 'web/**'
+              - 'packages/**'
+              - 'package.json'
+              - 'pnpm-lock.yaml'
+              - 'pnpm-workspace.yaml'
+              - '.github/workflows/ci.yml'
+
+  # ── Lint, type-check and test every workspace package ────────────────────────
+  test:
+    name: Lint, type-check, test
+    runs-on: ubuntu-latest
+    needs: changes
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.CHECKOUT_REF }}
+
+      # pnpm (version pinned via the root package.json "packageManager"). Must
+      # precede setup-node so its cache can key off the pnpm store.
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          package_json_file: package.json
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: '25'
+          cache: 'pnpm'
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # config.json holds real per-env values (gitignored, written by
+      # set-config.sh on deploy). This job has no AWS access, so seed a
+      # placeholder from the committed template purely to satisfy the import
+      # the web app performs at test and build time.
+      - name: Seed placeholder web config
+        run: |
+          if [[ -f web/src/config/config.json.template ]]; then
+            cp web/src/config/config.json.template web/src/config/config.json
+          fi
+
+      - name: Lint
+        run: pnpm -r lint
+
+      - name: Type-check
+        run: pnpm -r typecheck
+
+      - name: Test + coverage
+        run: pnpm -r test
+
+  # ── CDK synth (validates the templates on PRs and pushes) ────────────────────
+  synth:
+    name: CDK synth
+    runs-on: ubuntu-latest
+    needs: [changes, test]
+    if: |
+      (needs.changes.outputs.infra == 'true' || github.event_name == 'workflow_dispatch') &&
+      needs.test.result == 'success'
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.CHECKOUT_REF }}
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          package_json_file: package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '25'
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - name: Configure AWS credentials (sandbox)
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_SANDBOX_ROLE_ARN }}
+          aws-region: eu-west-2
+      - name: CDK synth (sandbox)
+        run: pnpm --filter kittennote-infra ci-synth-sandbox
+
+  # ── Version (shared nakomis deployment tracker) ──────────────────────────────
+  # Computed once from the tracker (project `kittennote`) and handed to both
+  # deploy jobs as an artifact, so sandbox and prod deploy the same version. The
+  # bump comes from a line that is exactly --bump-major / --bump-minor in the
+  # merged commit message (patch otherwise). See nakomis-infra
+  # .github/actions/README.md.
+  version:
+    name: Compute version
+    runs-on: ubuntu-latest
+    needs: [changes, test, synth]
+    if: |
+      !cancelled() &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+      (needs.changes.outputs.infra == 'true' || needs.changes.outputs.web == 'true' ||
+        github.event_name == 'workflow_dispatch') &&
+      needs.test.result == 'success' &&
+      (needs.synth.result == 'success' ||
+        (needs.synth.result == 'skipped' && needs.changes.outputs.infra != 'true'))
+    permissions:
+      id-token: write
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.CHECKOUT_REF }}
+      - name: Configure AWS credentials (sandbox)
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_SANDBOX_ROLE_ARN }}
+          aws-region: eu-west-2
+      - name: Compute version
+        id: version
+        uses: nakomis/nakomis-infra/.github/actions/compute-version@main
+        with:
+          project: kittennote
+          version-file: infra/version.json
+      - uses: actions/upload-artifact@v7
+        with:
+          name: version
+          path: infra/version.json
+
+  # ── Deploy to sandbox (auto on merge to main) ─────────────────────────────────
+  # A job whose needs include a skipped job is itself skipped unless its `if`
+  # carries a status function, so without !cancelled() a web-only change (which
+  # skips synth) would never deploy. Infra deploys first, then the web app; a
+  # failed infra step holds the web steps back.
+  deploy-sandbox:
+    name: Deploy — sandbox
+    runs-on: ubuntu-latest
+    needs: [changes, test, synth, version]
+    if: |
+      !cancelled() &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+      needs.version.result == 'success'
+    environment: sandbox
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.CHECKOUT_REF }}
+      - name: Fetch computed version
+        uses: actions/download-artifact@v8
+        with:
+          name: version
+          path: infra
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          package_json_file: package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '25'
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - name: Configure AWS credentials (sandbox)
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_SANDBOX_ROLE_ARN }}
+          aws-region: eu-west-2
+      - name: Deploy infra
+        if: needs.changes.outputs.infra == 'true' || github.event_name == 'workflow_dispatch'
+        run: pnpm --filter kittennote-infra ci-deploy-sandbox
+      - name: Set web config
+        if: needs.changes.outputs.web == 'true' || github.event_name == 'workflow_dispatch'
+        working-directory: web
+        run: bash scripts/set-config.sh sandbox
+      - name: Build web
+        if: needs.changes.outputs.web == 'true' || github.event_name == 'workflow_dispatch'
+        run: pnpm --filter kittennote-web build
+      - name: Deploy web to S3 + invalidate CloudFront
+        if: needs.changes.outputs.web == 'true' || github.event_name == 'workflow_dispatch'
+        run: |
+          BUCKET=$(aws ssm get-parameter --name /kittennote/sandbox/web/bucket-name --query Parameter.Value --output text)
+          DIST_ID=$(aws ssm get-parameter --name /kittennote/sandbox/web/distribution-id --query Parameter.Value --output text)
+          aws s3 sync web/dist/ "s3://${BUCKET}" --delete
+          aws cloudfront create-invalidation --distribution-id "$DIST_ID" --paths "/*"
+      - name: Record deployment (sandbox)
+        uses: nakomis/nakomis-infra/.github/actions/record-deployment@main
+        with:
+          project: kittennote
+          environment: sandbox
+          version-file: infra/version.json
+
+  # ── Deploy to prod (manual approval via the production environment) ──────────
+  deploy-prod:
+    name: Deploy — production
+    runs-on: ubuntu-latest
+    needs: [changes, version, deploy-sandbox]
+    if: |
+      !cancelled() &&
+      github.event_name == 'push' &&
+      needs.deploy-sandbox.result == 'success'
+    environment: production
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.CHECKOUT_REF }}
+      # The same version sandbox deployed — never recomputed for prod.
+      - name: Fetch computed version
+        uses: actions/download-artifact@v8
+        with:
+          name: version
+          path: infra
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          package_json_file: package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '25'
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - name: Configure AWS credentials (prod)
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_PROD_ROLE_ARN }}
+          aws-region: eu-west-2
+      - name: Deploy infra
+        if: needs.changes.outputs.infra == 'true'
+        run: pnpm --filter kittennote-infra ci-deploy-prod
+      - name: Set web config
+        if: needs.changes.outputs.web == 'true'
+        working-directory: web
+        run: bash scripts/set-config.sh prod
+      - name: Build web
+        if: needs.changes.outputs.web == 'true'
+        run: pnpm --filter kittennote-web build
+      - name: Deploy web to S3 + invalidate CloudFront
+        if: needs.changes.outputs.web == 'true'
+        run: |
+          BUCKET=$(aws ssm get-parameter --name /kittennote/prod/web/bucket-name --query Parameter.Value --output text)
+          DIST_ID=$(aws ssm get-parameter --name /kittennote/prod/web/distribution-id --query Parameter.Value --output text)
+          aws s3 sync web/dist/ "s3://${BUCKET}" --delete
+          aws cloudfront create-invalidation --distribution-id "$DIST_ID" --paths "/*"
+      - name: Record deployment (prod)
+        uses: nakomis/nakomis-infra/.github/actions/record-deployment@main
+        with:
+          project: kittennote
+          environment: prod
+          version-file: infra/version.json
+
+  # ── Single required status check for branch protection ──────────────────────
+  # Deploy jobs are deliberately not needed here (as in nakostat): prod waits on
+  # manual approval, which would hold this check open on every push.
+  ci-status:
+    name: CI Status
+    runs-on: ubuntu-latest
+    needs: [changes, test, synth]
+    if: always()
+    steps:
+      - name: Check CI results
+        run: |
+          # Fail if any job failed or was cancelled (skipped/success are acceptable).
+          for result in \
+            "${{ needs.changes.result }}" \
+            "${{ needs.test.result }}" \
+            "${{ needs.synth.result }}"; do
+            if [[ "$result" == "failure" || "$result" == "cancelled" ]]; then
+              echo "CI checks failed"
+              exit 1
+            fi
+          done
+          echo "All CI checks passed or were skipped"
