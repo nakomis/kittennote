@@ -257,7 +257,11 @@ class InlineBuilder {
   private run: DocNode[] = [];
   private htmlMarks: Mark[] = [];
 
-  constructor(private readonly wrap: (content: DocNode[]) => DocNode) {}
+  private readonly wrap: (content: DocNode[]) => DocNode;
+
+  constructor(wrap: (content: DocNode[]) => DocNode) {
+    this.wrap = wrap;
+  }
 
   private push(value: string, marks: Mark[]): void {
     if (!value) return;

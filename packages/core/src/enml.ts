@@ -213,7 +213,11 @@ class Sink {
   run: DocNode[] = [];
   pendingTodo: boolean | undefined;
 
-  constructor(private readonly headingLevel?: number) {}
+  private readonly headingLevel?: number;
+
+  constructor(headingLevel?: number) {
+    this.headingLevel = headingLevel;
+  }
 
   addText(value: string, marks: Mark[]): void {
     this.run.push(marks.length > 0 ? { type: 'text', text: value, marks } : text(value));
@@ -353,7 +357,11 @@ class Converter {
   readonly warnings: string[] = [];
   readonly usedHashes = new Set<string>();
 
-  constructor(private readonly resources: ReadonlyMap<string, EnexResource>) {}
+  private readonly resources: ReadonlyMap<string, EnexResource>;
+
+  constructor(resources: ReadonlyMap<string, EnexResource>) {
+    this.resources = resources;
+  }
 
   convert(root: El): Doc {
     let body: El = root;
