@@ -1,0 +1,47 @@
+# Xcode
+*.xcodeproj/
+*.xcworkspace/
+xcuserdata/
+DerivedData/
+*.ipa
+*.dSYM.zip
+.DS_Store
+
+# Swift Package Manager
+.build/
+Package.resolved
+
+# Build artefacts
+build/
+dist/
+
+# fastlane
+apple/fastlane/report.xml
+apple/fastlane/test_output/
+apple/fastlane/README.md
+
+# Planning
+PLAN.md
+
+# Node / CDK
+node_modules/
+cdk.out/
+*.out/
+*.tsbuildinfo
+
+# Generated config (written from SSM by scripts/set-config.sh)
+web/src/config/config.json
+
+# Embedded editor bundle copied into the Apple app at build time
+apple/KittenNoteShared/Sources/KittenNoteShared/Resources/editor/
+
+# Coverage
+coverage/
+lcov.info
+
+# Local data (ENEX exports, import scratch)
+*.enex
+import-out/
+
+# Claude Code worktrees / local settings
+.claude/

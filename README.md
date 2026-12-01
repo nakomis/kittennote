@@ -1,0 +1,94 @@
+# KittenNote — your notes, your cloud, your cats
+
+Personal Evernote replacement: rich-text notes with web, iOS and macOS apps, offline sync and shared notebooks.
+
+## Support
+
+If you find this useful, please consider buying me a coffee:
+
+[![Donate with PayPal](https://www.paypalobjects.com/en_GB/i/btn/btn_donate_SM.gif)](https://www.paypal.com/donate?hosted_button_id=Q3BESC73EWVNN&custom=kittennote)
+
+## Table of Contents
+
+<!-- toc -->
+
+- [What it does](#what-it-does)
+- [Architecture Diagram](#architecture-diagram)
+- [Repository Layout](#repository-layout)
+- [Getting started](#getting-started)
+  * [Importing from Evernote](#importing-from-evernote)
+- [Architecture Diagrams](#architecture-diagrams)
+- [Support](#support)
+
+<!-- tocstop -->
+
+## What it does
+
+- Notebooks, tags and rich-text notes (headings, lists, checklists, tables, links, images, attachments)
+- Full-text search
+- Import from Evernote (`.enex` exports), keeping dates, tags, source URLs and attachments
+- Multi-user and invite-only; notebooks can be shared read-only or read/write
+- Offline-first iOS and macOS apps that sync when back online
+- iOS share extension, so anything can be sent straight into a notebook
+- An MCP server, so Claude can search and write notes
+
+| Environment | URL |
+|---|---|
+| Production | https://kittennote.nakomis.com |
+| Sandbox | https://kittennote.sandbox.nakomis.com |
+
+## Architecture Diagram
+
+![Architecture](docs/architecture/kittennote.svg)
+
+## Repository Layout
+
+| Directory | Purpose |
+|---|---|
+| `packages/core/` | Shared types, TipTap document helpers, Evernote ENML/ENEX conversion |
+| `infra/` | AWS CDK app (DynamoDB, S3, HTTP API, Lambda, CloudFront, Cognito clients, CI role) |
+| `web/` | Vite + React + TipTap web app, and the embeddable editor used by the Apple apps |
+| `cli/` | `kittennote` CLI for bulk ENEX import |
+| `mcp/` | KittenNote MCP server |
+| `apple/` | SwiftUI app for iOS and macOS, plus the iOS share extension |
+| `docs/` | Logo, architecture diagrams, data model |
+
+## Getting started
+
+```bash
+pnpm install
+pnpm -r test
+
+# deploy the backend to sandbox
+cd infra && pnpm deploy-sandbox
+
+# run the web app locally against sandbox
+cd web && ./scripts/set-config.sh localhost && pnpm dev
+```
+
+### Importing from Evernote
+
+In the Evernote desktop app, right-click each notebook → **Export notebook…** → **ENEX**. Then:
+
+```bash
+pnpm --filter kittennote-cli start import --env sandbox ~/evernote/*.enex
+```
+
+Each `.enex` file becomes a notebook named after the file.
+
+## Architecture Diagrams
+
+`docs/architecture/kittennote.drawio` is the source for the diagram above.
+The SVG is auto-regenerated on commit by the pre-commit hook in `.githooks/pre-commit`.
+
+To activate the hook after cloning:
+
+```bash
+git config core.hooksPath .githooks
+```
+
+## Support
+
+If you find this useful, please consider buying me a coffee:
+
+[![Donate with PayPal](https://www.paypalobjects.com/en_GB/i/btn/btn_donate_SM.gif)](https://www.paypal.com/donate?hosted_button_id=Q3BESC73EWVNN&custom=kittennote)
